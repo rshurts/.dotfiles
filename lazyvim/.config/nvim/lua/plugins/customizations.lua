@@ -48,13 +48,15 @@ return {
       -- start up with a blank screen
       dashboard = { enabled = false },
       -- show hidden files
-      explorer = {
-        hidden = true,
-        ignored = true,
-      },
       picker = {
         hidden = true,
-        ignored = true,
+        ignored = false, -- grep and file finders will respect gitignore
+        sources = {
+          explorer = {
+            hidden = true,
+            ignored = true, -- explore will still show gitignored files
+          },
+        },
       },
     },
   },
