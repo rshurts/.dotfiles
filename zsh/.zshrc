@@ -5,7 +5,6 @@ setopt hist_expire_dups_first # Expire older duplicate history entries first
 setopt hist_ignore_dups # Ignore duplicate history entries
 setopt hist_ignore_space # Ignore commands starting with a space
 setopt hist_verify # Show history command before executing
-setopt inc_append_history # Append history lines as they are entered
 setopt share_history # Share history between all sessions
 
 export EDITOR=nvim
