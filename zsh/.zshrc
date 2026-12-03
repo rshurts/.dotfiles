@@ -153,10 +153,18 @@ if (( ${+commands[zoxide]} )); then
   fi
   unset zoxide_init_cache zoxide_init_script
 fi
-unfunction _zsh_cache_init_script
 
 # Starship Prompt
-eval "$(starship init zsh)"
+if (( ${+commands[starship]} )); then
+  starship_init_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/starship-init.zsh"
+  if _zsh_cache_init_script "$starship_init_cache" "${commands[starship]}" init zsh; then
+    source "$starship_init_cache"
+  elif starship_init_script=$(starship init zsh); then
+    eval "$starship_init_script"
+  fi
+  unset starship_init_cache starship_init_script
+fi
+unfunction _zsh_cache_init_script
 
 # zsh plugins
 # Load each plugin from the first location where it's installed.
