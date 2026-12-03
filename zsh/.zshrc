@@ -40,32 +40,60 @@ zstyle ':completion:*' menu select $  # Enables a menu for multiple completions 
 zstyle ':completion:*' list-prompt ''  # Removes the prompt
 zstyle ':completion:*' list-lines 0  # Show all possibilities
 
-# Use a compiled dump, slower on initial startup, but faster afterwards
-ZCOMPDUMP="${ZDOTDIR:-$HOME}/.zcompdump"
-ZCOMPDUMP_ZWC="${ZCOMPDUMP}.zwc"
-
+# Reuse the compiled dump until the completion search path changes.
 autoload -Uz compinit
+() {
+  local dump="${ZDOTDIR:-$HOME}/.zcompdump"
+  local context_file="$dump.context"
+  local dir context staging lock_fd
+  local -a missing_dirs
+  local -i refresh=0
 
-# ensure compinit dump exists
-if [[ ! -f $ZCOMPDUMP ]]; then
-  compinit -d "$ZCOMPDUMP"
-fi
+  for dir in "${fpath[@]}"; do
+    if [[ ! -d $dir ]]; then
+      missing_dirs+=("$dir")
+    elif [[ $dir -nt $context_file ]]; then
+      refresh=1
+    fi
+  done
+  context="$ZSH_VERSION | ${(j: :)${(@q)fpath}} | ${(j: :)${(@q)missing_dirs}}"
 
-# If .zcompdump is newer than the .zwc (or zwc missing), attempt to compile it.
-# capture errors so startup won't break if compilation fails.
-if [[ ! -f $ZCOMPDUMP_ZWC || $ZCOMPDUMP -nt $ZCOMPDUMP_ZWC ]]; then
-  if ! zcompile "$ZCOMPDUMP" 2>/tmp/zcompile.err; then
-    # compilation failed — remove bad zwc and keep going (fallback to text dump)
-    rm -f "$ZCOMPDUMP_ZWC"
-    # (optional) log failure for debugging:
-    # echo "zcompile failed: $(< /tmp/zcompile.err)" >&2
-    rm -f /tmp/zcompile.err
+  if (( ! refresh )) && [[ -f $dump && -r $context_file && $context == "$(<"$context_file")" ]]; then
+    compinit -C -d "$dump"
+    return
   fi
-fi
 
-# Finally load compinit using the dump — compinit will prefer the compiled .zwc if present.
-# Use -C to skip certain expensive function checks (optional, but speeds startup)
-compinit -d "$ZCOMPDUMP" -C
+  # Serialize cache updates from shells starting at the same time.
+  if ! zmodload zsh/system || ! : >> "$dump.lock" || ! zsystem flock -t 5 -f lock_fd "$dump.lock"; then
+    compinit -D -d "$dump"
+    return
+  fi
+
+  {
+    # Timestamp the context before scanning so changes during the scan trigger a refresh too.
+    if ! staging=$(mktemp -d "${dump}.XXXXXX") || ! print -r -- "$context" > "$staging/context"; then
+      compinit -D -d "$dump"
+      return
+    fi
+
+    compinit -d "$staging/.zcompdump" || return
+    _comp_dumpfile=$dump
+    [[ -f $staging/.zcompdump ]] || return
+    if ! zcompile "$staging/.zcompdump" 2>/dev/null; then
+      rm -f -- "$staging/.zcompdump.zwc"
+    fi
+
+    # Publish the context last so a partial update is retried on the next startup.
+    rm -f -- "$context_file" "$dump.zwc" && mv -f -- "$staging/.zcompdump" "$dump" || return
+    if [[ -f $staging/.zcompdump.zwc ]]; then
+      mv -f -- "$staging/.zcompdump.zwc" "$dump.zwc" || return
+    fi
+    mv -f -- "$staging/context" "$context_file"
+  } always {
+    [[ -z $staging ]] || rm -rf -- "$staging"
+    zsystem flock -u "$lock_fd"
+  }
+}
 
 # Mise
 eval "$($HOME/.local/bin/mise activate zsh)"
