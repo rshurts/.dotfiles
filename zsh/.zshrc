@@ -144,7 +144,16 @@ unset fzf_homebrew_dir
 export FZF_DEFAULT_OPTS="--style full --preview 'fzf-preview.sh {}' --bind 'ctrl-y:become(nvim {})'"
 
 # zoxide
-eval "$(zoxide init zsh)"
+if (( ${+commands[zoxide]} )); then
+  zoxide_init_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zoxide-init.zsh"
+  if _zsh_cache_init_script "$zoxide_init_cache" "${commands[zoxide]}" init zsh; then
+    source "$zoxide_init_cache"
+  elif zoxide_init_script=$(zoxide init zsh); then
+    eval "$zoxide_init_script"
+  fi
+  unset zoxide_init_cache zoxide_init_script
+fi
+unfunction _zsh_cache_init_script
 
 # Starship Prompt
 eval "$(starship init zsh)"
