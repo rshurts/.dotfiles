@@ -84,14 +84,31 @@ eval "$(zoxide init zsh)"
 eval "$(starship init zsh)"
 
 # zsh plugins
-source "$HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh"
-source "$HOMEBREW_PREFIX/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
-source "$HOMEBREW_PREFIX/share/zsh-history-substring-search/zsh-history-substring-search.zsh"
-bindkey '^[[A' history-substring-search-up
-bindkey '^[[B' history-substring-search-down
-bindkey -M emacs '^P' history-substring-search-up
-bindkey -M emacs '^N' history-substring-search-down
-bindkey -M vicmd 'k' history-substring-search-up
-bindkey -M vicmd 'j' history-substring-search-down
+# load each plugin from the first location where it's installed.
+for plugin in zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search; do
+  for plugin_root in \
+    ${HOMEBREW_PREFIX:+"$HOMEBREW_PREFIX/share"} \
+    /usr/share \
+    /usr/share/zsh/plugins \
+    "${XDG_DATA_HOME:-$HOME/.local/share}/zsh/plugins"
+  do
+    plugin_file="$plugin_root/$plugin/$plugin.zsh"
+    if [[ -f "$plugin_file" && -r "$plugin_file" ]]; then
+      source "$plugin_file"
+      break
+    fi
+  done
+done
+unset plugin plugin_root plugin_file
+
+# keep the default keybindings if history substring search isn't installed.
+if (( ${+widgets[history-substring-search-up]} && ${+widgets[history-substring-search-down]} )); then
+  bindkey '^[[A' history-substring-search-up
+  bindkey '^[[B' history-substring-search-down
+  bindkey -M emacs '^P' history-substring-search-up
+  bindkey -M emacs '^N' history-substring-search-down
+  bindkey -M vicmd 'k' history-substring-search-up
+  bindkey -M vicmd 'j' history-substring-search-down
+fi
 
 # zprof
