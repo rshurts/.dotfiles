@@ -130,7 +130,17 @@ fi
 export GOPATH="$HOME/.go"
 
 # fzf -- key bindings and fuzzy completion
-source <(fzf --zsh)
+# Source homebrew widget directly for faster startup.
+fzf_homebrew_dir="${HOMEBREW_PREFIX:+$HOMEBREW_PREFIX/opt/fzf}"
+if [[ -n $fzf_homebrew_dir && ${commands[fzf]-} -ef "$fzf_homebrew_dir/bin/fzf" &&
+      -r "$fzf_homebrew_dir/shell/key-bindings.zsh" && -r "$fzf_homebrew_dir/shell/completion.zsh" ]]; then
+  source "$fzf_homebrew_dir/shell/key-bindings.zsh"
+  source "$fzf_homebrew_dir/shell/completion.zsh"
+elif (( ${+commands[fzf]} )); then
+  # Fall back to setup script if homebrew isn't avaiable.
+  source <(fzf --zsh)
+fi
+unset fzf_homebrew_dir
 export FZF_DEFAULT_OPTS="--style full --preview 'fzf-preview.sh {}' --bind 'ctrl-y:become(nvim {})'"
 
 # zoxide
@@ -140,7 +150,7 @@ eval "$(zoxide init zsh)"
 eval "$(starship init zsh)"
 
 # zsh plugins
-# load each plugin from the first location where it's installed.
+# Load each plugin from the first location where it's installed.
 for plugin in zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-search; do
   for plugin_root in \
     ${HOMEBREW_PREFIX:+"$HOMEBREW_PREFIX/share"} \
@@ -157,7 +167,7 @@ for plugin in zsh-autosuggestions zsh-syntax-highlighting zsh-history-substring-
 done
 unset plugin plugin_root plugin_file
 
-# keep the default keybindings if history substring search isn't installed.
+# Keep the default keybindings if history substring search isn't installed.
 if (( ${+widgets[history-substring-search-up]} && ${+widgets[history-substring-search-down]} )); then
   bindkey '^[[A' history-substring-search-up
   bindkey '^[[B' history-substring-search-down
