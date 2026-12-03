@@ -96,7 +96,36 @@ autoload -Uz compinit
 }
 
 # Mise
-eval "$($HOME/.local/bin/mise activate zsh)"
+if [[ -x "$HOME/.local/bin/mise" ]]; then
+  mise_activation_cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/mise-activate.zsh"
+  if () {
+    local cache=$1 mise_bin="$HOME/.local/bin/mise"
+    local cache_key header activation staging
+    local -A mise_stat
+
+    # Detect binary replacement even if the new executable has an older mtime.
+    zmodload -F zsh/stat b:zstat && zstat -H mise_stat -- "$mise_bin" || return 1
+    cache_key="# mise zsh ${(q)mise_bin} ${mise_stat[device]}:${mise_stat[inode]}:${mise_stat[mtime]}:${mise_stat[ctime]}:${mise_stat[size]}"
+    if [[ -s $cache && ! $mise_bin -nt $cache ]] && IFS= read -r header < "$cache" && [[ $header == "$cache_key" ]]; then
+      return 0
+    fi
+
+    activation=$("$mise_bin" activate zsh) && [[ -n $activation ]] || return 1
+    mkdir -p -- "${cache:h}" && staging=$(mktemp "${cache}.XXXXXX") || return 1
+    # Publish atomically so concurrent shells never source a partial script.
+    if print -r -- "$cache_key"$'\n'"$activation" > "$staging" && mv -f -- "$staging" "$cache"; then
+      return 0
+    fi
+    rm -f -- "$staging"
+    return 1
+  } "$mise_activation_cache"; then
+    source "$mise_activation_cache"
+  elif mise_activation_script=$("$HOME/.local/bin/mise" activate zsh); then
+    eval "$mise_activation_script"
+  fi
+  unset mise_activation_cache mise_activation_script
+fi
+
 
 # Go
 export GOPATH="$HOME/.go"
