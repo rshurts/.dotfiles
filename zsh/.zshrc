@@ -126,7 +126,6 @@ if [[ -x "$HOME/.local/bin/mise" ]]; then
   unset mise_activation_cache mise_activation_script
 fi
 
-
 # Go
 export GOPATH="$HOME/.go"
 
